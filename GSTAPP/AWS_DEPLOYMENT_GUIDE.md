@@ -144,7 +144,26 @@ Your application should now be accessible via HTTP at: `http://<EC2-PUBLIC-IP>/`
 
 ---
 
-## Step 6: Enable HTTPS / SSL Security (Optional & Recommended)
+## Step 6: Verify Cross-Browser Compatibility
+
+The codebase is pre-configured for full cross-browser compatibility across **Chrome, Safari, Firefox, Edge, and mobile browsers**:
+
+1. **HSTS HTTP Handling**: `Strict-Transport-Security` headers are automatically scoped to HTTPS connections only. Standard HTTP EC2 instances load without forced SSL upgrades or `ERR_SSL_PROTOCOL_ERROR` errors.
+2. **Explicit Asset MIME Types**: Nginx and FastAPI explicitly serve `.js`, `.css`, `.svg`, and `.woff2` files with valid MIME headers (`application/javascript`, `text/css`, etc.) to pass WebKit (Safari) and Gecko (Firefox) strict security checks.
+3. **Legacy JS & Meta Tags**: Frontend build target targets `es2015` and includes viewport meta scaling for iOS/Android browsers.
+
+To verify deployment integrity on EC2, execute:
+```bash
+python3 diagnose_ec2.py
+```
+Or inside the Docker container:
+```bash
+docker exec -it gstapp_web python3 /app/diagnose_ec2.py
+```
+
+---
+
+## Step 7: Enable HTTPS / SSL Security (Optional & Recommended)
 
 To configure free SSL certificates through Let's Encrypt, you will need a domain name registered (e.g., `gstapp.example.com`) pointed to your EC2 instance's Elastic IP address.
 
@@ -157,3 +176,4 @@ To configure free SSL certificates through Let's Encrypt, you will need a domain
    sudo certbot --nginx -d yourdomain.com -d www.yourdomain.com
    ```
 3. Certbot will automatically edit your `/etc/nginx/nginx.conf` file to support HTTPS on port 443 and auto-renew the certificates!
+

@@ -190,6 +190,20 @@ if aws_key and aws_bucket:
 else:
     print(f"{INFO} S3 not configured -- local file fallback will be used")
 
+# -- 11. Cross-Browser MIME Types & Frontend Dist Check --
+print("\n--- Cross-Browser MIME Types & Frontend Dist ---")
+import mimetypes
+js_mime, _ = mimetypes.guess_type("app.js")
+css_mime, _ = mimetypes.guess_type("style.css")
+print(f"  MIME .js : {js_mime or 'unknown (fallback configured in main.py)'}")
+print(f"  MIME .css: {css_mime or 'unknown (fallback configured in main.py)'}")
+
+dist_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dist")
+if os.path.exists(dist_path) and os.path.exists(os.path.join(dist_path, "index.html")):
+    print(f"{PASS} Frontend dist/ build directory found with index.html")
+else:
+    print(f"{WARN} Frontend dist/ build directory missing or index.html not found. Run 'npm run build'")
+
 # -- Summary --
 print("\n" + "=" * 65)
 if errors_found:

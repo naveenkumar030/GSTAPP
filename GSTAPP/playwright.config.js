@@ -5,7 +5,7 @@ import path from 'path';
 // .env is in the root directory, so default config works.
 dotenv.config();
 
-const baseURL = process.env.BASE_URL || 'http://localhost:5173';
+const baseURL = process.env.BASE_URL || 'http://127.0.0.1:8000';
 const isLocal = baseURL.includes('localhost') || baseURL.includes('127.0.0.1');
 
 const capabilities = {
@@ -38,6 +38,13 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: 'html',
   
+  webServer: isLocal ? {
+    command: 'python start.py --no-build',
+    url: 'http://127.0.0.1:8000/health',
+    reuseExistingServer: true,
+    timeout: 30000,
+  } : undefined,
+
   use: {
     actionTimeout: 15000,
     trace: 'on-first-retry',

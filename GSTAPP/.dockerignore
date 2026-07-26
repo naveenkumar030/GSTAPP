@@ -1,5 +1,4 @@
 node_modules
-dist
 dist-ssr
 backend/venv
 backend/__pycache__
@@ -14,7 +13,9 @@ playwright-report
 test-results
 .lambdatest
 bandit_report.json
-temp_core_dataset.csv*
+backend/routers/core_dataset_cache.csv
+gstapp.tar.gz
+temp_core_dataset*
 *.pyc
 *.pyo
 *.pyd

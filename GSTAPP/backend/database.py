@@ -18,6 +18,8 @@ if not MONGODB_URI:
 client = AsyncIOMotorClient(
     MONGODB_URI,
     serverSelectionTimeoutMS=5000,
+    maxPoolSize=50,
+    minPoolSize=5,
 )
 
 # Target the database specified in the URI, fallback to 'gstrecounciliation_user'

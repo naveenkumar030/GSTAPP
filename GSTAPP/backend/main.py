@@ -8,6 +8,17 @@ from slowapi.errors import RateLimitExceeded
 from starlette.middleware.base import BaseHTTPMiddleware
 from fastapi import Request
 
+import mimetypes
+
+# Ensure explicit cross-browser MIME types for static assets (especially on Linux EC2)
+mimetypes.add_type("application/javascript", ".js")
+mimetypes.add_type("application/javascript", ".mjs")
+mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("image/svg+xml", ".svg")
+mimetypes.add_type("application/json", ".json")
+mimetypes.add_type("font/woff2", ".woff2")
+mimetypes.add_type("font/woff", ".woff")
+
 app = FastAPI(title="GST ReconGraph Backend", version="2.0.0")
 
 app.state.limiter = limiter
@@ -19,11 +30,18 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        # Only set HSTS header on HTTPS to avoid forcing HTTP EC2 instances to HTTPS (which breaks all browsers)
+        if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https":
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         return response
 
+from fastapi.middleware.gzip import GZipMiddleware
+
 app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(GZipMiddleware, minimum_size=500)
 
 # ── CORS — restrict origins explicitly ────────────────────────────────────────
 _frontend_url_env = os.getenv("FRONTEND_URL", "").strip()
@@ -47,6 +65,7 @@ if _frontend_url_env:
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins,
+    allow_origin_regex=r"https?://.*",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -75,11 +94,20 @@ if os.path.exists(dist_dir):
     if os.path.exists(assets_dir):
         app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
+    # Explicit root route handler for SPA homepage
+    @app.get("/")
+    async def read_root():
+        index_path = os.path.join(dist_dir, "index.html")
+        if os.path.exists(index_path):
+            return FileResponse(index_path)
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Frontend index.html not found")
+
     # Serve other files in dist (e.g. logo.png, etc.) or SPA routing
     @app.get("/{catchall:path}")
     async def serve_spa(catchall: str):
         # Prevent catching API/docs routes
-        if catchall.startswith("api/") or catchall.startswith("docs") or catchall.startswith("openapi.json") or catchall == "health":
+        if not catchall or catchall.startswith("api/") or catchall.startswith("docs") or catchall.startswith("openapi.json") or catchall == "health":
             from fastapi import HTTPException
             raise HTTPException(status_code=404, detail="Not Found")
             

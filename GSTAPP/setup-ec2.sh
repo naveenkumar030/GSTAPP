@@ -49,9 +49,13 @@ echo "[*] Configuring Nginx reverse proxy..."
 if [ -f "./nginx.conf" ]; then
     sudo rm -f /etc/nginx/sites-enabled/default
     sudo cp ./nginx.conf /etc/nginx/nginx.conf
-    sudo systemctl restart nginx
-    sudo systemctl enable nginx
-    echo "[+] Nginx reverse proxy configured successfully."
+    if sudo nginx -t; then
+        sudo systemctl restart nginx
+        sudo systemctl enable nginx
+        echo "[+] Nginx reverse proxy configured successfully."
+    else
+        echo "[-] Error: Nginx configuration test failed. Please verify ./nginx.conf"
+    fi
 else
     echo "[-] Warning: './nginx.conf' not found in current directory. Skipping Nginx config copy."
 fi
@@ -71,6 +75,12 @@ else
     echo "[+] Found existing '.env' file."
 fi
 
+# 8. Diagnostics Check (Optional)
+if [ -f "./diagnose_ec2.py" ]; then
+    echo "[*] Running EC2 cross-browser diagnostic validation..."
+    python3 ./diagnose_ec2.py || true
+fi
+
 echo "======================================================================"
 echo " System setup completed successfully!"
 echo "======================================================================"
@@ -79,5 +89,8 @@ echo "1. Edit the '.env' file to add your secrets (especially JWT_SECRET, SMTP, 
 echo "   nano .env"
 echo "2. Build and start the containers using Docker Compose:"
 echo "   sudo docker compose up -d --build"
-echo "3. Visit http://<EC2-PUBLIC-IP> in your browser to verify deployment!"
+echo "3. Run cross-browser diagnostics:"
+echo "   python3 diagnose_ec2.py"
+echo "4. Visit http://<EC2-PUBLIC-IP> in Chrome, Safari, Firefox, Edge, or mobile browsers!"
 echo "======================================================================"
+
