@@ -37,10 +37,15 @@ def utcnow():
 
 def parse_purchase_register_xlsx(file_bytes: bytes) -> list[dict]:
     """Parse an Excel Purchase Register file into a list of invoice dicts."""
-    wb = openpyxl.load_workbook(io.BytesIO(file_bytes), data_only=True)
-    ws = wb.active
-
-    rows = list(ws.iter_rows(values_only=True))
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(file_bytes), data_only=True)
+        ws = wb.active
+        rows = list(ws.iter_rows(values_only=True))
+    except Exception as err:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid or corrupted Excel file: {err}"
+        )
     if not rows:
         return []
 
@@ -153,7 +158,13 @@ def parse_gstr2b_json(file_bytes: bytes) -> list[dict]:
     Parse GSTR-2B JSON (GST Portal standard format).
     Handles both the full portal format and simplified formats.
     """
-    data = json.loads(file_bytes.decode("utf-8", errors="replace"))
+    try:
+        data = json.loads(file_bytes.decode("utf-8", errors="replace"))
+    except Exception as err:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid GSTR-2B JSON format: {err}"
+        )
     invoices = []
 
     # Standard GST portal GSTR-2B format
@@ -545,9 +556,13 @@ def run_matching_engine(
             return "Invalid GSTIN format (suspicious pattern)"
         return ""
 
-    # Build genuine prefixes from genuine dataset
+    # Build genuine prefixes from all uploaded and reference dataset invoices
     genuine_prefixes = set()
     for inv in pr_invoices:
+        g = str(inv.get("gstin", "")).strip().upper()
+        if g:
+            genuine_prefixes.add(g[:12])
+    for inv in gstr_invoices:
         g = str(inv.get("gstin", "")).strip().upper()
         if g:
             genuine_prefixes.add(g[:12])
@@ -841,21 +856,21 @@ async def upload_files(
 ):
     """
     Accept multipart upload of Purchase Register and/or GSTR-2B files.
-    Parses, validates, and stores in MongoDB.
+    Parses, validates, stores in MongoDB, and triggers reconciliation automatically.
     Returns file metadata and record counts.
     """
-    if gstr2b is None:
-        raise HTTPException(status_code=400, detail="GSTR-2B file is required.")
+    if gstr2b is None and purchase_register is None:
+        raise HTTPException(status_code=400, detail="At least one file (GSTR-2B or Purchase Register) is required.")
 
     user_email = get_user_email(request)
     response = {"uploads": []}
 
+    # Handle GSTR-2B upload
     if gstr2b:
         content = await gstr2b.read()
-        
         if len(content) > 20 * 1024 * 1024:  # 20 MB limit
             raise HTTPException(status_code=413, detail="File too large. Maximum size is 20MB.")
-            
+
         filename = gstr2b.filename or ""
         ext = filename.rsplit(".", 1)[-1].lower()
 
@@ -866,10 +881,7 @@ async def upload_files(
         if not invoices:
             raise HTTPException(status_code=422, detail="GSTR-2B file appears empty or has an unrecognised format.")
 
-        # Upload new file to S3
         s3_url = await upload_file_to_s3_async(content, filename, gstr2b.content_type, user_email)
-
-        # Retrieve existing document to get its old s3_url before overwriting it
         existing = await uploads_col.find_one({"type": "gstr2b", "user_email": user_email})
 
         db_set = {
@@ -889,7 +901,6 @@ async def upload_files(
             upsert=True,
         )
 
-        # Delete the previous file from S3 to prevent leaks
         if existing and existing.get("s3_url") and existing.get("s3_url") != s3_url:
             await delete_file_from_s3_async(existing["s3_url"])
 
@@ -903,6 +914,66 @@ async def upload_files(
         if s3_url:
             response_item["s3_url"] = s3_url
         response["uploads"].append(response_item)
+
+    # Handle Purchase Register upload
+    if purchase_register:
+        content = await purchase_register.read()
+        if len(content) > 20 * 1024 * 1024:  # 20 MB limit
+            raise HTTPException(status_code=413, detail="File too large. Maximum size is 20MB.")
+
+        filename = purchase_register.filename or ""
+        ext = filename.rsplit(".", 1)[-1].lower()
+
+        if ext in ("xlsx", "xls"):
+            invoices = parse_purchase_register_xlsx(content)
+        elif ext == "csv":
+            invoices = parse_purchase_register_csv(content)
+        else:
+            raise HTTPException(status_code=422, detail="Purchase Register must be an Excel (.xlsx, .xls) or CSV (.csv) file.")
+
+        if not invoices:
+            raise HTTPException(status_code=422, detail="Purchase Register file appears empty or has an unrecognised format.")
+
+        s3_url = await upload_file_to_s3_async(content, filename, purchase_register.content_type, user_email)
+        existing = await uploads_col.find_one({"type": "purchase_register", "user_email": user_email})
+
+        db_set = {
+            "user_email": user_email,
+            "type":      "purchase_register",
+            "filename":  filename,
+            "records":   invoices,
+            "count":     len(invoices),
+            "size":      len(content),
+            "uploaded_at": utcnow(),
+            "s3_url":    s3_url,
+        }
+
+        await uploads_col.update_one(
+            {"type": "purchase_register", "user_email": user_email},
+            {"$set": db_set},
+            upsert=True,
+        )
+
+        if existing and existing.get("s3_url") and existing.get("s3_url") != s3_url:
+            await delete_file_from_s3_async(existing["s3_url"])
+
+        response_item = {
+            "type":     "purchase_register",
+            "filename": filename,
+            "records":  len(invoices),
+            "size":     len(content),
+            "status":   "success",
+        }
+        if s3_url:
+            response_item["s3_url"] = s3_url
+        response["uploads"].append(response_item)
+
+    # Auto-run reconciliation engine immediately after uploading files
+    try:
+        recon_summary = await _run_reconciliation_impl(request)
+        response["reconciliation"] = recon_summary
+    except Exception as exc:
+        logger.warning("Auto-reconciliation error on upload: %s", exc)
 
     return response
 
@@ -934,6 +1005,42 @@ async def _run_reconciliation_impl(request: Request):  # noqa: C901
     user_email = get_user_email(request)
     g2b_doc = await uploads_col.find_one({"type": "gstr2b", "user_email": user_email})
 
+    # ── Fetch user's uploaded Purchase Register if present ─────────────────────
+    pr_doc = await uploads_col.find_one({"type": "purchase_register", "user_email": user_email})
+    user_pr_invoices = []
+    if pr_doc:
+        pr_s3_url = pr_doc.get("s3_url")
+        if pr_s3_url:
+            try:
+                file_bytes = await download_file_from_s3_async(pr_s3_url)
+                if file_bytes:
+                    filename = pr_doc.get("filename", "")
+                    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+                    if ext in ("xlsx", "xls"):
+                        parsed = parse_purchase_register_xlsx(file_bytes)
+                    elif ext == "csv":
+                        parsed = parse_purchase_register_csv(file_bytes)
+                    else:
+                        parsed = None
+                    if parsed:
+                        user_pr_invoices = parsed
+            except Exception as e:
+                print(f"Error downloading or parsing PR from S3: {e}")
+        if not user_pr_invoices:
+            user_pr_invoices = pr_doc.get("records", [])
+
+    if not g2b_doc and user_pr_invoices:
+        # User uploaded Purchase Register but not GSTR-2B; create temporary G2B doc for verification
+        g2b_doc = {
+            "user_email": user_email,
+            "type":      "gstr2b",
+            "filename":  pr_doc.get("filename", "purchase_register"),
+            "records":   user_pr_invoices,
+            "count":     len(user_pr_invoices),
+            "size":      pr_doc.get("size", 0),
+            "uploaded_at": utcnow(),
+        }
+
     if not g2b_doc:
         # Auto-seed GSTR-2B from local sample for any user who hasn't uploaded one
         local_sample = os.path.join(os.path.dirname(__file__), "..", "..", "sample_gstr2b.json")
@@ -962,7 +1069,7 @@ async def _run_reconciliation_impl(request: Request):  # noqa: C901
                 print(f"Failed to auto-seed GSTR-2B: {seed_err}")
 
         if not g2b_doc:
-            raise HTTPException(status_code=400, detail="GSTR-2B data not uploaded. Please upload it first.")
+            raise HTTPException(status_code=400, detail="Data not uploaded. Please upload a file first.")
 
     # Download and parse GSTR-2B on-the-fly from S3 if available, falling back to DB records
     g2b_invoices = None
@@ -1007,11 +1114,12 @@ async def _run_reconciliation_impl(request: Request):  # noqa: C901
         s3_connected = False
 
     # ── Sync and load Core Dataset CSV from S3 ─────────────────────────────────
-    pr_invoices = []
+    pr_invoices = list(user_pr_invoices)
     try:
         cache_file = await sync_core_dataset_from_s3_async()
-        pr_invoices = await load_and_filter_core_dataset_async(cache_file, gstins, g2b_months)
-        print(f"Loaded {len(pr_invoices)} records from S3 Core Dataset cache (filtered by months {g2b_months}).")
+        ref_invoices = await load_and_filter_core_dataset_async(cache_file, gstins, g2b_months)
+        pr_invoices.extend(ref_invoices)
+        print(f"Loaded {len(ref_invoices)} records from S3 Core Dataset cache (total PR invoices: {len(pr_invoices)}).")
     except Exception as cache_err:
         print(f"Error caching or loading Core Dataset from S3: {cache_err}")
 

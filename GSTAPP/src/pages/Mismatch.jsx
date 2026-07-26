@@ -1,12 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   FileWarning, ShieldAlert, FileMinus, Search, Download,
-  RefreshCw, ChevronDown, ChevronUp, X, AlertTriangle,
-  XCircle, CheckCircle2, ArrowUpDown, Filter, TrendingUp,
-  BarChart3, Zap, Eye, Copy, ExternalLink,
+  RefreshCw, X, AlertTriangle, CheckCircle2, ArrowUpDown,
+  Zap, Eye, Copy,
 } from 'lucide-react';
+import { useToast } from '../components/Layout';
 import { reconApi } from '../services/api';
-import { formatCurrency, getStatusStyles, getRiskCategory } from '../utils/taxUtils';
+import { formatCurrency, getRiskCategory } from '../utils/taxUtils';
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 

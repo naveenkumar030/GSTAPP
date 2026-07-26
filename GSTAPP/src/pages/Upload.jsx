@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import {
   UploadCloud, FileSpreadsheet, FileText, CheckCircle2,
-  X, AlertCircle, Clock, ChevronRight, Play, RefreshCw, Trash2,
+  X, AlertCircle, Clock, Play, RefreshCw, Trash2,
 } from 'lucide-react';
 import { useToast } from '../components/Layout';
 import { useReconProgress } from '../components/Layout';
@@ -157,6 +157,13 @@ function UploadZone({ type, title, subtitle, acceptLabel, acceptAttr, icon: Icon
       ]);
       const info = res?.uploads?.[0];
       serverRecords = info?.records ?? info?.count ?? null;
+      
+      // Also trigger reconciliation engine immediately
+      try {
+        await reconApi.runReconciliation();
+      } catch {
+        // reconciliation engine will run when user clicks verify
+      }
     } catch {
       // Backend unavailable or timed out — local data is sufficient
     }
@@ -427,7 +434,20 @@ export default function Upload() {
         </div>
       </div>
 
-      <div className="max-w-xl mx-auto w-full">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 w-full">
+        <UploadZone
+          type="pr"
+          title="Purchase Register"
+          subtitle="Tally, ERP, Excel, or CSV export"
+          acceptLabel="XLSX, XLS, CSV"
+          acceptAttr=".xlsx,.xls,.csv"
+          icon={FileSpreadsheet}
+          color="text-blue-600"
+          bgColor="bg-blue-50"
+          onFileUploaded={handleFileUploaded}
+          existingFile={recentUploads.find((u) => u.type === 'purchase_register')}
+          onDelete={() => handleDelete(recentUploads.find((u) => u.type === 'purchase_register'))}
+        />
         <UploadZone
           type="g2b"
           title="GSTR Record Data"

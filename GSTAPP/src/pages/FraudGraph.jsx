@@ -223,7 +223,12 @@ export default function FraudGraph() {
     }
   }, []);
 
-  useEffect(() => { loadGraph(); }, [loadGraph]);
+  useEffect(() => {
+    loadGraph();
+    const handler = () => loadGraph();
+    window.addEventListener('gst_upload_activity', handler);
+    return () => window.removeEventListener('gst_upload_activity', handler);
+  }, [loadGraph]);
 
   // ─── D3 forces per layout ─────────────────────────────────────────────────────
   useEffect(() => {
