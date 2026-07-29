@@ -76,7 +76,6 @@ function ReconProgressModal({ onClose, onComplete }) {
   const [currentStage, setCurrentStage] = useState(0);
   const [done, setDone] = useState(false);
   const [pct, setPct] = useState(0);
-  const [reconError, setReconError] = useState('');
   const [summary, setSummary] = useState(null);
   const apiCalledRef = useRef(false);
   const doneRef = useRef(false);
@@ -118,21 +117,23 @@ function ReconProgressModal({ onClose, onComplete }) {
           message: 'Cross-checked successfully against S3 reference databases.',
         });
 
-        if (onComplete) onComplete(result?.summary);
+        // Pass summary + no error to parent
+        if (onComplete) onComplete(result?.summary, null);
       })
       .catch((err) => {
         doneRef.current = true;
         if (timerRef.current) clearTimeout(timerRef.current);
-        setReconError(err.message || 'Reconciliation failed.');
-        setDone(true);
-        setPct(100);
-        if (onComplete) onComplete(null);
+        const errMsg = err.message || 'Reconciliation failed.';
+
+        // Notify parent of failure, then auto-close the modal
+        if (onComplete) onComplete(null, errMsg);
+        onClose();
       });
 
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [onComplete, addToast]);
+  }, [onComplete, onClose, addToast]);
 
   useEffect(() => {
     if (done) setPct(100);
@@ -223,27 +224,17 @@ function ReconProgressModal({ onClose, onComplete }) {
         {/* Footer */}
         {done && (
           <div className="px-6 pb-6 pt-2">
-            {reconError ? (
-              <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3 mb-4">
-                <X size={18} className="text-red-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-[13px] font-semibold text-red-900">Reconciliation failed</p>
-                  <p className="text-[12px] text-red-700 mt-0.5">{reconError}</p>
-                </div>
+            <div className="bg-green-50 border border-green-200 rounded-xl p-4 flex items-start gap-3 mb-4">
+              <CheckCircle2 size={18} className="text-green-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-[13px] font-semibold text-green-900">Reconciliation successful</p>
+                <p className="text-[12px] text-green-700 mt-0.5">
+                  {summary
+                    ? `${summary.exact} exact · ${summary.partial} partial · ${summary.missing} missing · ${summary.duplicate} duplicates`
+                    : 'Processing complete.'}
+                </p>
               </div>
-            ) : (
-              <div className="bg-green-50 border border-green-200 rounded-xl p-4 flex items-start gap-3 mb-4">
-                <CheckCircle2 size={18} className="text-green-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-[13px] font-semibold text-green-900">Reconciliation successful</p>
-                  <p className="text-[12px] text-green-700 mt-0.5">
-                    {summary
-                      ? `${summary.exact} exact · ${summary.partial} partial · ${summary.missing} missing · ${summary.duplicate} duplicates`
-                      : 'Processing complete.'}
-                  </p>
-                </div>
-              </div>
-            )}
+            </div>
             <button onClick={onClose} className="btn-primary w-full justify-center">
               View Results
             </button>
@@ -298,19 +289,30 @@ export default function Layout() {
   }, [addToast]);
 
   const openRecon = useCallback(() => setShowRecon(true), []);
-  const handleReconComplete = useCallback((summary) => {
-    setReconSummary(summary);
-  }, []);
+
+  // onComplete receives (summary, errorMsg) — errorMsg is null on success
+  const handleReconComplete = useCallback((summary, errorMsg) => {
+    if (errorMsg) {
+      // Show error toast immediately; modal will auto-close
+      addToast({
+        type: 'error',
+        title: 'Reconciliation Failed',
+        message: errorMsg,
+      });
+    } else {
+      setReconSummary(summary);
+    }
+  }, [addToast]);
+
   const closeRecon = useCallback(() => {
     setShowRecon(false);
+    // Only show a completion toast when reconciliation actually succeeded
     if (reconSummary) {
       addToast({
         type: 'success',
         title: 'Reconciliation Complete',
         message: `${reconSummary.exact} exact · ${reconSummary.partial} partial · ${reconSummary.missing} missing`,
       });
-    } else {
-      addToast({ type: 'info', title: 'Reconciliation', message: 'Process complete.' });
     }
     setReconSummary(null);
   }, [addToast, reconSummary]);

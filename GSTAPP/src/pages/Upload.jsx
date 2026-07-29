@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import {
-  UploadCloud, FileSpreadsheet, FileText, CheckCircle2,
+  UploadCloud, FileText, CheckCircle2,
   X, AlertCircle, Clock, Play, RefreshCw, Trash2,
 } from 'lucide-react';
 import { useToast } from '../components/Layout';
@@ -64,10 +64,10 @@ function countRecordsFromFile(file, fileType) {
 }
 
 /** Smoothly step progress from its current value up to `target` over `ms` ms */
-function animateTo(setProgress, target, ms = 400) {
+function animateTo(setProgress, from, target, ms = 400) {
   return new Promise((resolve) => {
     const steps    = Math.max(1, Math.round(ms / 20));
-    const stepSize = (target - 0) / steps; // always positive
+    const stepSize = (target - from) / steps;
     let   ticks    = 0;
     const iv = setInterval(() => {
       ticks++;
@@ -136,17 +136,17 @@ function UploadZone({ type, title, subtitle, acceptLabel, acceptAttr, icon: Icon
 
     const sizeMB = f.size / 1024 / 1024;
 
-    // Phase 1: animate to 30% while reading file
-    const phase1 = animateTo(setProgress, 30, 350);
+    // Phase 1: animate 0→30% while reading file
+    const phase1 = animateTo(setProgress, 0, 30, 350);
     const countPromise = countRecordsFromFile(f, type);
     await phase1;
 
     // Phase 2: count records from file content
     const records = await countPromise;
     setStatus('processing');
-    await animateTo(setProgress, 75, 450);
+    await animateTo(setProgress, 30, 75, 450);
 
-    // Phase 3: try backend — non-blocking, ignore failure
+    // Phase 3: try backend upload — non-blocking, ignore failure
     let serverRecords = null;
     try {
       const pr  = type === 'pr' ? f : null;
@@ -157,19 +157,13 @@ function UploadZone({ type, title, subtitle, acceptLabel, acceptAttr, icon: Icon
       ]);
       const info = res?.uploads?.[0];
       serverRecords = info?.records ?? info?.count ?? null;
-      
-      // Also trigger reconciliation engine immediately
-      try {
-        await reconApi.runReconciliation();
-      } catch {
-        // reconciliation engine will run when user clicks verify
-      }
+      // Reconciliation is triggered explicitly by the user via "Verify Compliance"
     } catch {
       // Backend unavailable or timed out — local data is sufficient
     }
 
     // Phase 4: finalize
-    await animateTo(setProgress, 100, 250);
+    await animateTo(setProgress, 75, 100, 250);
 
     const finalRecords = serverRecords ?? records;
     setRecordCount(finalRecords);
@@ -335,39 +329,7 @@ export default function Upload() {
   const [recentUploads, setRecentUploads] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
 
-  const handleDelete = async (upload) => {
-    if (!upload) return true;
-    const uploadType = upload.type; // 'purchase_register' or 'gstr2b'
-    const prOrG2b = uploadType === 'purchase_register' ? 'pr' : 'g2b';
-    
-    addToast({ type: 'info', title: 'Deleting File', message: 'Removing file from project database and S3…' });
-    
-    try {
-      if (!upload._local) {
-        await reconApi.deleteUpload(uploadType);
-      }
-      
-      // Also delete from local events fallback
-      deleteUploadEvent(prOrG2b);
-      
-      addToast({
-        type: 'success',
-        title: 'File Deleted',
-        message: `${upload.filename} successfully removed.`,
-      });
-      
-      loadHistory();
-      return true;
-    } catch (e) {
-      addToast({
-        type: 'error',
-        title: 'Delete Failed',
-        message: e.message || 'Error occurred while deleting file.',
-      });
-      return false;
-    }
-  };
-
+  // Defined first so handleDelete can safely reference it
   const loadHistory = async () => {
     setLoadingHistory(true);
     let used = false;
@@ -395,6 +357,39 @@ export default function Upload() {
       );
     }
     setLoadingHistory(false);
+  };
+
+  const handleDelete = async (upload) => {
+    if (!upload) return true;
+    const uploadType = upload.type; // 'purchase_register' or 'gstr2b'
+    const prOrG2b = uploadType === 'purchase_register' ? 'pr' : 'g2b';
+
+    addToast({ type: 'info', title: 'Deleting File', message: 'Removing file from project database and S3…' });
+
+    try {
+      if (!upload._local) {
+        await reconApi.deleteUpload(uploadType);
+      }
+
+      // Also delete from local events fallback
+      deleteUploadEvent(prOrG2b);
+
+      addToast({
+        type: 'success',
+        title: 'File Deleted',
+        message: `${upload.filename} successfully removed.`,
+      });
+
+      loadHistory();
+      return true;
+    } catch (e) {
+      addToast({
+        type: 'error',
+        title: 'Delete Failed',
+        message: e.message || 'Error occurred while deleting file.',
+      });
+      return false;
+    }
   };
 
   useEffect(() => {
@@ -434,20 +429,7 @@ export default function Upload() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 w-full">
-        <UploadZone
-          type="pr"
-          title="Purchase Register"
-          subtitle="Tally, ERP, Excel, or CSV export"
-          acceptLabel="XLSX, XLS, CSV"
-          acceptAttr=".xlsx,.xls,.csv"
-          icon={FileSpreadsheet}
-          color="text-blue-600"
-          bgColor="bg-blue-50"
-          onFileUploaded={handleFileUploaded}
-          existingFile={recentUploads.find((u) => u.type === 'purchase_register')}
-          onDelete={() => handleDelete(recentUploads.find((u) => u.type === 'purchase_register'))}
-        />
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 w-full">
         <UploadZone
           type="g2b"
           title="GSTR Record Data"

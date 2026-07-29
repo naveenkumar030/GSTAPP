@@ -1,5 +1,17 @@
 import { test, expect } from '@playwright/test';
 
+// Mock all APIs graph pages call on load to prevent 401 → redirect loop
+async function mockGraphApis(page) {
+  // Generic catch-all for any unmatched API → empty success (prevents 401 redirects)
+  await page.route('**/api/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({})
+    });
+  });
+}
+
 test.describe('Graph Pages smoke test', () => {
   test.beforeEach(async ({ page }) => {
     // Intercept login to bypass auth
@@ -11,7 +23,7 @@ test.describe('Graph Pages smoke test', () => {
       });
     });
 
-    // Login first to get into the app
+    // Login first
     await page.goto('/login');
     await page.locator('input[id="login-email"]').fill('valid@example.com');
     await page.locator('input[id="login-password"]').fill('CorrectPassword123');
@@ -21,8 +33,11 @@ test.describe('Graph Pages smoke test', () => {
   });
 
   test('should render Network Graph page and canvas', async ({ page }) => {
-    // Mock the network graph data API
-    await page.route('**/api/graph/data?type=network*', async (route) => {
+    // Register catch-all FIRST (lower priority — Playwright uses last-registered-wins)
+    await mockGraphApis(page);
+
+    // Register specific graph mock AFTER catch-all so it takes priority
+    await page.route('**/api/graph/data**', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -34,25 +49,28 @@ test.describe('Graph Pages smoke test', () => {
     });
 
     await page.goto('/dashboard/network-graph');
-    
-    // Ensure page title/header is visible
-    await expect(page.locator('h2:has-text("Network Graph")')).toBeVisible();
+    await page.waitForLoadState('networkidle');
 
-    // Verify if a canvas is rendered (react-force-graph-2d uses canvas)
-    const canvas = page.locator('canvas').first();
-    await expect(canvas).toBeVisible();
+    // h2 is inside the left sidebar panel
+    await expect(page.locator('h2:has-text("Network Graph")')).toBeVisible({ timeout: 20000 });
+
+    // Canvas rendered by react-force-graph-2d — needs extra time on Safari
+    await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30000 });
   });
 
   test('should render Fraud Graph page and canvas', async ({ page }) => {
-    // Mock the fraud graph data API
-    await page.route('**/api/graph/data?type=fraud*', async (route) => {
+    // Register catch-all FIRST (lower priority)
+    await mockGraphApis(page);
+
+    // Register specific fraud graph mock AFTER so it takes priority
+    await page.route('**/api/graph/data**', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
           nodes: [
             { id: 'Fraud1', label: 'HighRisk', riskScore: 90 },
-            { id: 'Inv1', label: 'Invoice' }
+            { id: 'Inv1',   label: 'Invoice' }
           ],
           links: [
             { source: 'Fraud1', target: 'Inv1', type: 'ISSUED' }
@@ -62,12 +80,14 @@ test.describe('Graph Pages smoke test', () => {
     });
 
     await page.goto('/dashboard/fraud-graph');
-    
-    // Ensure page title/header is visible
-    await expect(page.locator('text=Fraud Investigation Graph')).toBeVisible();
+    await page.waitForLoadState('networkidle');
 
-    // Verify if a canvas is rendered
-    const canvas = page.locator('canvas').first();
-    await expect(canvas).toBeVisible();
+    // The heading is a <span> in the dark top bar
+    await expect(
+      page.locator('span:has-text("Fraud Investigation Graph")')
+    ).toBeVisible({ timeout: 20000 });
+
+    // Canvas rendered by react-force-graph-2d — needs extra time on Safari
+    await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30000 });
   });
 });

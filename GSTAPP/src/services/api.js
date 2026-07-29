@@ -42,6 +42,18 @@ async function apiFetch(path, options = {}) {
     } catch {
       // ignore parse error
     }
+
+    // Session expired or invalid token — clear auth and redirect to login.
+    // Skip this for auth endpoints themselves (e.g. wrong password on /login
+    // should show an error, not silently redirect).
+    const isAuthEndpoint = path.startsWith('/api/auth/');
+    if (res.status === 401 && !isAuthEndpoint) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/login';
+      throw new ApiError('Session expired. Please log in again.', 401);
+    }
+
     throw new ApiError(detail, res.status);
   }
 
