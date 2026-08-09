@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir -r backend/requirements.txt
 # Copy backend source code and pre-built frontend static files
 COPY backend/ ./backend/
 COPY dist/ ./dist/
+COPY sample_gstr2b.json sample_fraud_gstr2b.json sample_fraud_pr.csv fake_gstin_dataset.csv fake_gstin_dataset.json ./
 
 # Set environment variables
 ENV PORT=8000

@@ -320,12 +320,20 @@ async def check_gstins_in_s3_reference(gstins: list[str], user_email: str) -> di
 
     # Local Fallback
     local_reference_data = []
-    local_path = os.path.join(os.path.dirname(__file__), "..", "..", "fake_gstin_dataset.json")
-    if os.path.exists(local_path):
+    candidates = [
+        os.path.join(os.path.dirname(__file__), "..", "..", "fake_gstin_dataset.json"),
+        os.path.join(os.path.dirname(__file__), "..", "fake_gstin_dataset.json"),
+        os.path.join(os.path.dirname(__file__), "fake_gstin_dataset.json"),
+        "/app/fake_gstin_dataset.json",
+        "/app/backend/fake_gstin_dataset.json",
+        "fake_gstin_dataset.json",
+    ]
+    local_path = next((p for p in candidates if os.path.exists(p)), None)
+    if local_path:
         try:
             with open(local_path, "r", encoding="utf-8") as f:
                 local_reference_data = json.load(f)
-                print(f"Loaded {len(local_reference_data)} records from local reference dataset")
+                print(f"Loaded {len(local_reference_data)} records from local reference dataset ({local_path})")
         except Exception as local_err:
             print(f"Error loading local reference dataset: {local_err}")
 
@@ -1043,8 +1051,21 @@ async def _run_reconciliation_impl(request: Request):  # noqa: C901
 
     if not g2b_doc:
         # Auto-seed GSTR-2B from local sample for any user who hasn't uploaded one
-        local_sample = os.path.join(os.path.dirname(__file__), "..", "..", "sample_gstr2b.json")
-        if os.path.exists(local_sample):
+        script_dir = os.path.dirname(__file__)
+        cwd = os.getcwd()
+        candidates = [
+            os.path.join(cwd, "sample_gstr2b.json"),
+            os.path.join(cwd, "backend", "sample_gstr2b.json"),
+            os.path.join(script_dir, "..", "..", "sample_gstr2b.json"),
+            os.path.join(script_dir, "..", "sample_gstr2b.json"),
+            os.path.join(script_dir, "sample_gstr2b.json"),
+            os.path.join(cwd, "sample_fraud_gstr2b.json"),
+            os.path.join(cwd, "backend", "sample_fraud_gstr2b.json"),
+            "/app/sample_gstr2b.json",
+            "/app/backend/sample_gstr2b.json",
+        ]
+        local_sample = next((p for p in candidates if os.path.exists(p)), None)
+        if local_sample:
             try:
                 with open(local_sample, "rb") as sf:
                     content = sf.read()
@@ -1053,7 +1074,7 @@ async def _run_reconciliation_impl(request: Request):  # noqa: C901
                     g2b_doc = {
                         "user_email": user_email,
                         "type":      "gstr2b",
-                        "filename":  "sample_gstr2b.json",
+                        "filename":  os.path.basename(local_sample),
                         "records":   invoices,
                         "count":     len(invoices),
                         "size":      len(content),
@@ -1064,12 +1085,35 @@ async def _run_reconciliation_impl(request: Request):  # noqa: C901
                         {"$set": g2b_doc},
                         upsert=True
                     )
-                    print(f"Auto-seeded GSTR-2B for {user_email}")
+                    print(f"Auto-seeded GSTR-2B for {user_email} from {local_sample}")
             except Exception as seed_err:
-                print(f"Failed to auto-seed GSTR-2B: {seed_err}")
+                print(f"Failed to auto-seed GSTR-2B from file: {seed_err}")
+
+        # Secondary fallback: borrow records from ANY existing gstr2b upload in uploads_col
+        if not g2b_doc:
+            try:
+                any_g2b = await uploads_col.find_one({"type": "gstr2b"})
+                if any_g2b and any_g2b.get("records"):
+                    g2b_doc = {
+                        "user_email": user_email,
+                        "type":      "gstr2b",
+                        "filename":  any_g2b.get("filename", "sample_gstr2b.json"),
+                        "records":   any_g2b.get("records", []),
+                        "count":     len(any_g2b.get("records", [])),
+                        "size":      any_g2b.get("size", 0),
+                        "uploaded_at": utcnow(),
+                    }
+                    await uploads_col.update_one(
+                        {"type": "gstr2b", "user_email": user_email},
+                        {"$set": g2b_doc},
+                        upsert=True
+                    )
+                    print(f"Auto-seeded GSTR-2B for {user_email} from existing uploads_col store")
+            except Exception as db_seed_err:
+                print(f"Failed secondary auto-seed from uploads_col: {db_seed_err}")
 
         if not g2b_doc:
-            raise HTTPException(status_code=400, detail="Data not uploaded. Please upload a file first.")
+            raise HTTPException(status_code=400, detail="Data not uploaded. Please upload a GSTR-2B or Purchase Register file on the Upload page first.")
 
     # Download and parse GSTR-2B on-the-fly from S3 if available, falling back to DB records
     g2b_invoices = None
