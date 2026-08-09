@@ -159,7 +159,14 @@ export default function Header({ toggleMobileOpen }) {
         <Menu size={20} />
       </button>
 
-      {/* ── Left: breadcrumb + title ── */}
+      {/* ── Mobile page title ── */}
+      <div className="md:hidden flex-1 min-w-0 px-1">
+        <h2 className="text-[15px] font-bold text-gray-900 leading-tight truncate">
+          {meta.title}
+        </h2>
+      </div>
+
+      {/* ── Left: breadcrumb + title (desktop) ── */}
       <div className="hidden md:flex flex-col justify-center min-w-0 shrink-0">
         <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-400">
           <span className="hover:text-blue-600 cursor-pointer transition-colors">{meta.breadcrumb}</span>
@@ -173,13 +180,12 @@ export default function Header({ toggleMobileOpen }) {
 
       <div className="hidden md:block divider-v h-8 mx-1" />
 
-
-
       {/* ── Right actions ── */}
-      <div className="flex items-center gap-1 sm:gap-1.5 ml-auto">
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 ml-auto">
 
-        {/* Context selectors — tablet and above */}
-        <div className="hidden sm:flex items-center gap-2">
+        {/* Context selectors */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+
 
           {/* ── FY Selector ── */}
           <div ref={fyRef} className="relative">

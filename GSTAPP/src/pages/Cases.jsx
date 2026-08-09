@@ -129,7 +129,8 @@ export default function Cases() {
           <EmptyState />
         ) : (
           <>
-            <table className="w-full text-left text-[13px]">
+            <div className="table-responsive-wrapper">
+            <table className="w-full text-left text-[13px] min-w-[800px]">
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
                   <th className="px-5 py-3 font-semibold text-gray-600">GSTIN</th>
@@ -179,6 +180,7 @@ export default function Cases() {
                 })}
               </tbody>
             </table>
+          </div>
 
             {/* Pagination */}
             {total > LIMIT && (

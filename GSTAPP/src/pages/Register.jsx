@@ -269,7 +269,7 @@ export default function Register() {
             <span className="text-[15px] font-bold text-gray-900">GST Reconciliation</span>
           </div>
 
-          <div className="bg-white rounded-2xl shadow-[0_8px_40px_rgba(15,23,42,0.08)] border border-gray-100 px-8 py-10 relative overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-[0_8px_40px_rgba(15,23,42,0.08)] border border-gray-100 px-5 sm:px-8 py-7 sm:py-10 relative overflow-hidden">
             {/* Accent line */}
             <motion.div
               initial={{ width: 0 }}

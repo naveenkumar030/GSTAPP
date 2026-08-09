@@ -20,11 +20,11 @@ export default function NewAuditModal({ onClose, onSubmit }) {
   return (
     <div className="overlay" onClick={onClose}>
       <div
-        className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] max-w-[92vw] bg-white rounded-2xl shadow-modal z-[100] animate-slide-in-up overflow-hidden"
+        className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] max-w-[92vw] max-h-[90vh] flex flex-col bg-white rounded-2xl shadow-modal z-[100] animate-slide-in-up overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 pt-6 pb-4 border-b border-gray-100 flex items-center justify-between">
+        <div className="px-6 pt-6 pb-4 border-b border-gray-100 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 shrink-0">
               <History size={20} />
@@ -40,7 +40,7 @@ export default function NewAuditModal({ onClose, onSubmit }) {
         </div>
 
         {/* Body */}
-        <div className="p-6">
+        <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
           <form id="new-audit-form" onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-[13px] font-medium text-gray-700 mb-1.5">Audit Title</label>
@@ -96,7 +96,7 @@ export default function NewAuditModal({ onClose, onSubmit }) {
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end gap-3">
+        <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end gap-3 shrink-0">
           <button
             type="button"
             onClick={onClose}

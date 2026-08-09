@@ -150,6 +150,7 @@ export default function NetworkGraph() {
   const [searchQuery, setSearchQuery]   = useState('');
   const [filterType, setFilterType]     = useState('All');
   const [showLegend, setShowLegend]     = useState(true);
+  const [sidebarOpen, setSidebarOpen]   = useState(false);
 
   const fgRef        = useRef();
   const containerRef = useRef(null);
@@ -160,7 +161,9 @@ export default function NetworkGraph() {
   useEffect(() => {
     if (!containerRef.current) return;
     const ro = new ResizeObserver(([e]) => {
-      setDimensions({ width: e.contentRect.width, height: e.contentRect.height });
+      if (e.contentRect.width > 0 && e.contentRect.height > 0) {
+        setDimensions({ width: e.contentRect.width, height: e.contentRect.height });
+      }
     });
     ro.observe(containerRef.current);
     return () => ro.disconnect();
@@ -489,11 +492,25 @@ export default function NetworkGraph() {
   const legendItems = Object.entries(NODE_META).map(([type, m]) => ({ type, ...m }));
 
   return (
-    <div className="h-[calc(100vh-140px)] w-full flex bg-white border border-gray-200 rounded-[14px] overflow-hidden"
-         style={{ boxShadow:'0 4px 24px rgba(0,0,0,0.07)' }}>
+    <div className="h-[calc(100vh-120px)] min-h-[480px] w-full flex flex-col lg:flex-row bg-white border border-gray-200 rounded-[14px] overflow-hidden relative shadow-soft">
+
+      {/* ── Mobile Sidebar Toggle Bar ── */}
+      <div className="lg:hidden p-2 bg-slate-100 border-b border-gray-200 flex items-center justify-between z-10 shrink-0">
+        <button
+          onClick={() => setSidebarOpen(prev => !prev)}
+          className="flex items-center gap-1.5 text-[12px] font-semibold text-gray-700 bg-white border border-gray-200 rounded-lg px-2.5 py-1 shadow-sm"
+        >
+          <Network size={14} className="text-blue-600" />
+          {sidebarOpen ? 'Hide Filters' : 'Show Filters & Legend'}
+          <ChevronDown size={14} className={`transition-transform duration-200 ${sidebarOpen ? 'rotate-180' : ''}`} />
+        </button>
+        <span className="text-[11px] font-medium text-gray-500">
+          {activeData.nodes.length} nodes · {activeData.links.length} links
+        </span>
+      </div>
 
       {/* ── Left Sidebar ────────────────────────────────────────────────────── */}
-      <div className="w-[260px] border-r border-gray-200 flex flex-col bg-slate-50 shrink-0">
+      <div className={`w-full lg:w-[260px] max-h-[280px] lg:max-h-none overflow-y-auto border-b lg:border-b-0 lg:border-r border-gray-200 flex-col bg-slate-50 shrink-0 ${sidebarOpen ? 'flex' : 'hidden lg:flex'}`}>
         <div className="p-4 border-b border-gray-200 bg-white">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-[13px] font-bold text-gray-800 flex items-center gap-2">
@@ -782,7 +799,14 @@ export default function NetworkGraph() {
         const typeDef = TYPE_DESCRIPTIONS[selectedNode.labelType] || TYPE_DESCRIPTIONS.Unknown;
 
         return (
-          <div className="w-[320px] bg-white border-l border-gray-200 flex flex-col shrink-0 z-20">
+          <>
+            {/* Mobile overlay backdrop */}
+            <div
+              className="lg:hidden fixed inset-0 bg-black/40 z-40 animate-fade-in"
+              onClick={() => setSelectedNode(null)}
+            />
+            <div className="fixed lg:relative inset-x-0 bottom-0 top-auto lg:top-0 h-[65vh] lg:h-full w-full lg:w-[320px] bg-white border-t lg:border-t-0 lg:border-l border-gray-200 flex flex-col shrink-0 z-50 shadow-modal lg:shadow-none animate-slide-in-up">
+
 
             {/* ── Header ──────────────────────────────────────────────────── */}
             <div className="p-4 border-b flex items-start gap-3" style={{ background: meta.bg }}>
@@ -916,6 +940,7 @@ export default function NetworkGraph() {
               </button>
             </div>
           </div>
+        </>
         );
       })()}
     </div>

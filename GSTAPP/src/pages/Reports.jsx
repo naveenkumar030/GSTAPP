@@ -689,8 +689,8 @@ export default function Reports() {
                   <Download size={13} /> Export CSV
                 </button>
               </div>
-              <div className="overflow-x-auto">
-                <table className="data-table">
+              <div className="table-responsive-wrapper">
+                <table className="data-table min-w-[700px]">
                   <thead>
                     <tr>
                       <th className="text-left">Supplier</th>

@@ -517,18 +517,17 @@ export default function FraudGraph() {
     : 0;
 
   return (
-    <div className="h-[calc(100vh-140px)] w-full flex bg-[#0F172A] border border-gray-800 rounded-[14px] overflow-hidden"
-      style={{ boxShadow:'0 8px 40px rgba(0,0,0,0.4)' }}>
+    <div className="h-[calc(100vh-120px)] min-h-[480px] w-full flex flex-col lg:flex-row bg-[#0F172A] border border-gray-800 rounded-[14px] overflow-hidden relative shadow-soft">
 
       {/* ── Main Canvas ──────────────────────────────────────────────────────── */}
       <div className="flex-1 relative flex flex-col min-w-0">
 
         {/* Top Bar */}
-        <div className="bg-[#1E293B] border-b border-gray-700/50 px-4 py-3 flex items-center justify-between shrink-0 z-20">
-          <div className="flex items-center gap-6">
-            <div className="flex items-center gap-2">
+        <div className="bg-[#1E293B] border-b border-gray-700/50 px-3 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
+          <div className="flex items-center gap-3 sm:gap-6 overflow-x-auto custom-scrollbar">
+            <div className="flex items-center gap-2 shrink-0">
               <div className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse" />
-              <span className="text-[12px] font-bold text-white tracking-wide uppercase">Fraud Investigation Graph</span>
+              <span className="text-[12px] font-bold text-white tracking-wide uppercase">Fraud Graph</span>
             </div>
             {/* Metrics */}
             {[
@@ -627,7 +626,7 @@ export default function FraudGraph() {
           </div>
 
           {/* Risk legend */}
-          <div className="absolute top-4 left-4 z-20 bg-[#1E293B]/90 backdrop-blur border border-gray-700 rounded-xl p-3 space-y-2">
+          <div className="hidden md:block absolute top-4 left-4 z-20 bg-[#1E293B]/90 backdrop-blur border border-gray-700 rounded-xl p-3 space-y-2">
             <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Risk Levels</p>
             {Object.entries(RISK_META).map(([level, m]) => (
               <div key={level} className="flex items-center gap-2">
@@ -638,7 +637,7 @@ export default function FraudGraph() {
           </div>
 
           {/* Edge legend */}
-          <div className="absolute top-4 right-4 z-20 bg-[#1E293B]/90 backdrop-blur border border-gray-700 rounded-xl p-3 space-y-1.5">
+          <div className="hidden lg:block absolute top-4 right-4 z-20 bg-[#1E293B]/90 backdrop-blur border border-gray-700 rounded-xl p-3 space-y-1.5">
             <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">Relationships</p>
             {Object.entries(FRAUD_REL).filter(([k]) => k !== 'CONNECTED_TO').map(([type, s]) => (
               <div key={type} className="flex items-center gap-2">
@@ -660,7 +659,13 @@ export default function FraudGraph() {
         const rs    = selectedNode.riskScore ?? 0;
 
         return (
-          <div className="w-[340px] bg-[#0F172A] border-l border-gray-700/50 flex flex-col shrink-0 z-20">
+          <>
+            {/* Mobile backdrop */}
+            <div
+              className="lg:hidden fixed inset-0 bg-black/60 z-40 animate-fade-in"
+              onClick={() => setSelectedNode(null)}
+            />
+            <div className="fixed lg:relative inset-x-0 bottom-0 top-auto lg:top-0 h-[65vh] lg:h-full w-full lg:w-[340px] bg-[#0F172A] border-t lg:border-t-0 lg:border-l border-gray-700/50 flex flex-col shrink-0 z-50 shadow-modal lg:shadow-none animate-slide-in-up">
             {/* Header */}
             <div className="px-4 pt-4 pb-3 border-b border-gray-700/50 bg-[#1E293B]">
               <div className="flex items-start justify-between mb-3">
@@ -845,6 +850,7 @@ export default function FraudGraph() {
               </button>
             </div>
           </div>
+        </>
         );
       })()}
     </div>

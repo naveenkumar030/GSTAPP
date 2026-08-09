@@ -942,3 +942,29 @@ select:focus-visible {
     padding: 12px 10px;
   }
 }
+
+/* =============================================
+   RESPONSIVE TABLE CONTAINER & DRAWERS
+   ============================================= */
+.table-responsive-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: 0.5rem;
+}
+
+.table-responsive-wrapper::-webkit-scrollbar {
+  height: 6px;
+}
+
+.table-responsive-wrapper::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 999px;
+}
+
+/* Prevent layout breaking horizontal scroll on root */
+#root, body {
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+

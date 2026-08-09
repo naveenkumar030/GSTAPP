@@ -97,7 +97,7 @@ export default function Login() {
       </motion.div>
 
       {/* ── Right panel: form ── */}
-      <div className="flex-1 flex items-center justify-center p-6 py-12">
+      <div className="flex-1 flex items-center justify-center px-4 sm:px-6 py-6 sm:py-12">
         <motion.div
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
@@ -111,7 +111,7 @@ export default function Login() {
           </div>
 
           {/* Card */}
-          <div className="bg-white rounded-2xl shadow-[0_8px_40px_rgba(15,23,42,0.08)] border border-gray-100 px-8 py-10 relative overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-[0_8px_40px_rgba(15,23,42,0.08)] border border-gray-100 px-5 sm:px-8 py-7 sm:py-10 relative overflow-hidden">
             {/* Top accent line */}
             <motion.div
               initial={{ width: 0 }}
