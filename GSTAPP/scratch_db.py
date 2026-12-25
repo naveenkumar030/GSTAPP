@@ -9,8 +9,6 @@ MONGODB_URI = os.getenv("MONGODB_URI")
 async def main():
     client = AsyncIOMotorClient(
         MONGODB_URI,
-        tlsAllowInvalidCertificates=True,
-        tlsAllowInvalidHostnames=True,
     )
     db = client.get_database("gstrecounciliation_user")
     col = db.get_collection("uploads")

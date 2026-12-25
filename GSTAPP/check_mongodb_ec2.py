@@ -6,7 +6,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 
 load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
 
-MONGODB_URI = os.getenv("MONGODB_URI") or "mongodb://mongodb:27017/gstrecounciliation_user"
+MONGODB_URI = os.environ["MONGODB_URI"]
 
 async def test_mongodb_connection():
     print("=" * 65)
@@ -25,7 +25,6 @@ async def test_mongodb_connection():
         client = AsyncIOMotorClient(
             MONGODB_URI,
             serverSelectionTimeoutMS=10000,
-            tlsAllowInvalidCertificates=True
         )
         
         # Ping administrative command

@@ -13,7 +13,7 @@ import bcrypt
 
 load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
 
-MONGODB_URI = os.getenv("MONGODB_URI") or "mongodb://localhost:27017/gstrecounciliation_user"
+MONGODB_URI = os.environ["MONGODB_URI"]
 
 def hash_password(pw: str) -> str:
     return bcrypt.hashpw(pw.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
@@ -32,7 +32,6 @@ async def seed_database():
     client = AsyncIOMotorClient(
         MONGODB_URI,
         serverSelectionTimeoutMS=10000,
-        tlsAllowInvalidCertificates=True,
     )
     
     db = client.get_default_database("gstrecounciliation_user")
